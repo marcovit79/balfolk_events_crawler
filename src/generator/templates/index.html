@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Balfolk Festival Map</title>
+
+    <!-- Leaflet, MarkerCluster & DOMPurify -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+    />
+    <style>
+/*__EMBEDDED_CSS__*/
+    </style>
+  </head>
+  <body>
+    <div class="festival-map-wrapper">
+      <!-- Floating HUD Control & Filter Panel -->
+      <header id="hud-header" class="map-overlay-header">
+        <!-- Top Row: Title, Active Summary, Counter, Fit & Collapse Toggle -->
+        <div class="header-main-row">
+          <div
+            id="map-title-btn"
+            class="map-title"
+            role="button"
+            tabindex="0"
+            title="Click to toggle filters"
+          >
+            <span class="map-logo">🎵</span>
+            <span class="title-text-full">Balfolk Map</span>
+            <span class="title-text-short">Balfolk</span>
+          </div>
+
+          <div class="header-actions">
+            <div id="active-filter-summary" class="active-filter-summary" hidden></div>
+
+            <div id="event-count-badge" class="event-count-badge" title="Visible / Total Balfolk events">
+              0
+            </div>
+
+            <button
+              id="fit-bounds-btn"
+              type="button"
+              class="refresh-btn"
+              title="Fit map to visible markers"
+              aria-label="Fit map to visible markers"
+            >
+              🎯
+            </button>
+
+            <button
+              id="filter-toggle-btn"
+              type="button"
+              class="filter-toggle-btn active"
+              aria-expanded="true"
+              title="Hide filters panel"
+            >
+              <span class="toggle-icon">🎛️</span>
+              <span id="filter-toggle-label" class="toggle-label">Hide</span>
+              <svg
+                id="filter-chevron"
+                class="chevron-icon rotated"
+                viewBox="0 0 24 24"
+                width="13"
+                height="13"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Body: Source Filter, Date Presets & Custom Date Pickers -->
+        <div id="collapsible-filters" class="collapsible-filters">
+          <!-- Source Filter Pills -->
+          <div class="source-filter-row">
+            <div id="source-filter-group" class="type-filter-group">
+              <button type="button" class="type-pill active" data-source="all">
+                All (<span id="count-all">0</span>)
+              </button>
+              <button type="button" class="type-pill pill-balfolk" data-source="agendatrad">
+                <span class="color-dot dot-agendatrad"></span>
+                AgendaTrad (<span id="count-agendatrad">0</span>)
+              </button>
+              <button type="button" class="type-pill pill-balfolk" data-source="umap">
+                <span class="color-dot dot-umap"></span>
+                TuttoBalfolk (<span id="count-umap">0</span>)
+              </button>
+              <button type="button" class="type-pill pill-balfolk" data-source="folkdance">
+                <span class="color-dot dot-folkdance"></span>
+                Folkdance.page (<span id="count-folkdance">0</span>)
+              </button>
+              <button type="button" class="type-pill pill-balfolk" data-source="portugal">
+                <span class="color-dot dot-portugal"></span>
+                Portugal (<span id="count-portugal">0</span>)
+              </button>
+            </div>
+            <span class="snapshot-badge" title="Batch snapshot build time">
+              🕒 __GENERATED_AT__
+            </span>
+          </div>
+
+          <!-- Filter Row: Date Presets & Custom Pickers -->
+          <div class="header-filter-row">
+            <div id="date-presets" class="filter-presets">
+              <button type="button" class="preset-pill active" data-preset="all">
+                All Dates
+              </button>
+              <button type="button" class="preset-pill" data-preset="weekend">
+                This Weekend
+              </button>
+              <button type="button" class="preset-pill" data-preset="7days">
+                Next 7 Days
+              </button>
+              <button type="button" class="preset-pill" data-preset="30days">
+                Next 30 Days
+              </button>
+            </div>
+
+            <div class="custom-date-inputs">
+              <div class="date-input-group">
+                <label for="start-date">From:</label>
+                <input id="start-date" type="date" />
+              </div>
+
+              <button
+                id="bind-toggle-btn"
+                type="button"
+                class="bind-toggle-btn"
+                title="Link From and To dates (click to bind)"
+                aria-label="Toggle date binding"
+              >
+                <svg
+                  id="bind-svg-linked"
+                  class="bind-svg"
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  hidden
+                >
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                </svg>
+                <svg
+                  id="bind-svg-unlinked"
+                  class="bind-svg unlinked"
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                  <line x1="2" y1="2" x2="22" y2="22"></line>
+                </svg>
+                <span id="bind-btn-text" class="bind-btn-text">Bind</span>
+              </button>
+
+              <div class="date-input-group">
+                <label for="end-date">To:</label>
+                <input id="end-date" type="date" />
+              </div>
+
+              <button
+                id="clear-filter-btn"
+                type="button"
+                class="clear-filter-btn"
+                title="Clear all filters"
+                hidden
+              >
+                ✕ Clear
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fullscreen Map Container -->
+      <div id="map-container"></div>
+    </div>
+
+    <!-- Embedded Balfolk Events JSON Payload -->
+    <script id="balfolk-events-data" type="application/json">__EMBEDDED_EVENTS_JSON__</script>
+
+    <!-- External Map Libraries -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="https://unpkg.com/dompurify@3.1.6/dist/purify.min.js"></script>
+
+    <!-- Embedded Application Logic -->
+    <script>
+/*__EMBEDDED_JS__*/
+    </script>
+  </body>
+</html>

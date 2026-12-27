@@ -1,0 +1,40 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage & test artifacts
+.coverage
+.coverage.*
+htmlcov/
+
+# Packaging & build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments & local env vars
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Generated scraper output (JSON snapshots & static HTML map)
+output/
+
+# Logs
+*.log
+
+# Editor & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

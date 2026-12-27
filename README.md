@@ -63,6 +63,10 @@ cp env.template .env
 # Build image and start scheduled crawler (loads .env automatically)
 ./build_and_run.sh
 
+# Use podman-compose (or another compose CLI) instead of "docker compose"
+# (can also be configured via COMPOSE_CMD in .env)
+COMPOSE_CMD="podman-compose" ./build_and_run.sh
+
 # Or run directly with docker compose / podman-compose (detached)
 docker compose up -d --build
 

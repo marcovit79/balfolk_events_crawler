@@ -1,0 +1,17 @@
+services:
+  balfolk-crawler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: balfolk-events-crawler
+    container_name: balfolk-events-crawler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CRON_EXPRESSION: ${CRON_EXPRESSION:-0 8 * * *}
+      RUN_ON_STARTUP: ${RUN_ON_STARTUP:-true}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./output:/app/output
+    command: ["--output-folder", "/app/output"]

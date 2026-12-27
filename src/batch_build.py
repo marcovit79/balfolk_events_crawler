@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
@@ -25,9 +27,11 @@ if _SRC_DIR not in sys.path:
 from generator.html_builder import build_static_html
 from models.event import EventPopup
 from scrapers import SCRAPER_REGISTRY
+from utils.TelegramBoot import TelegramBoot
 from utils.io_utils import load_events_json, save_events_json
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
+_TELEGRAM_ENV_VARS = ("TELEGRAM_BOOT_NAME", "TELEGRAM_BOOT_KEY", "TELEGRAM_DESTINATION_ID")
 logger = logging.getLogger("batch_build")
 
 
@@ -126,12 +130,47 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Only download and save JSON files without generating index.html",
     )
     parser.add_argument(
+        "--skip-telegram",
+        action="store_true",
+        help="Skip sending the generated index.html via Telegram",
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
         help="Enable verbose debug logging",
     )
     return parser.parse_args(argv)
+
+
+def send_via_telegram(html_output_path: Path, event_count: int) -> bool:
+    """Send the generated HTML map via TelegramBoot when Telegram env vars are set.
+
+    Returns True if delivery succeeded or was skipped due to unset credentials,
+    and False if credentials are partially configured or delivery failed.
+    """
+    configured = {var: bool(os.environ.get(var, "").strip()) for var in _TELEGRAM_ENV_VARS}
+    if not any(configured.values()):
+        logger.info("Telegram environment variables not set; skipping Telegram delivery.")
+        return True
+
+    missing = [var for var, is_set in configured.items() if not is_set]
+    if missing:
+        logger.error(
+            "Incomplete Telegram configuration; missing environment variable(s): %s",
+            ", ".join(missing),
+        )
+        return False
+
+    try:
+        bot = TelegramBoot(logger=logger)
+        caption = f"Balfolk Events Map - {event_count} upcoming events ({date.today().isoformat()})"
+        bot.send_file(str(html_output_path), caption=caption)
+        logger.info("Sent %s via Telegram successfully.", html_output_path.name)
+        return True
+    except Exception as exc:
+        logger.error("Failed to send %s via Telegram: %s", html_output_path, exc)
+        return False
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -171,6 +210,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             len(merged_events),
             html_output_path,
         )
+        if not args.skip_telegram:
+            if not send_via_telegram(html_output_path, len(merged_events)):
+                return 1
 
     return 0
 

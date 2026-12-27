@@ -523,6 +523,10 @@ html, body, .festival-map-wrapper {
   color: #1f2937;
 }
 
+.leaflet-popup-content a {
+  overflow-wrap: anywhere;
+}
+
 .leaflet-popup-content h4 {
   font-size: 13px;
   color: #6b7280;

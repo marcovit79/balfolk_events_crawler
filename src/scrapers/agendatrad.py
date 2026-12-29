@@ -1,22 +1,10 @@
-#!/usr/bin/env python3
-"""AgendaTrad (agendatrad.org) Balfolk event scraper.
-
-Can be executed standalone:
-    python3 src/scrapers/agendatrad.py -o output/json/agendatrad.json
-"""
+"""AgendaTrad (agendatrad.org) Balfolk event scraper."""
 
 from __future__ import annotations
 
 import re
-import sys
 from datetime import date
-from pathlib import Path
 from typing import Dict, List
-
-# Allow direct script execution (`python3 src/scrapers/agendatrad.py`)
-_SRC_DIR = str(Path(__file__).resolve().parent.parent)
-if _SRC_DIR not in sys.path:
-    sys.path.insert(0, _SRC_DIR)
 
 from models.event import EventPopup
 from scrapers.base import BaseScraper
@@ -139,7 +127,3 @@ class AgendaTradScraper(BaseScraper):
 
         self.logger.info("Fetched %d events from %s.", len(results), self.source_name)
         return results
-
-
-if __name__ == "__main__":
-    raise SystemExit(AgendaTradScraper.run_cli())

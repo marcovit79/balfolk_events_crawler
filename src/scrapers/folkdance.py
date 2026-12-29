@@ -1,24 +1,12 @@
-#!/usr/bin/env python3
-"""Folkdance.page (folkdance.page) Balfolk event scraper.
-
-Can be executed standalone:
-    python3 src/scrapers/folkdance.py -o output/json/folkdance.json
-"""
+"""Folkdance.page (folkdance.page) Balfolk event scraper."""
 
 from __future__ import annotations
 
 import html
-import sys
 from datetime import date
-from pathlib import Path
 from typing import List, Optional
 
 import requests
-
-# Allow direct script execution (`python3 src/scrapers/folkdance.py`)
-_SRC_DIR = str(Path(__file__).resolve().parent.parent)
-if _SRC_DIR not in sys.path:
-    sys.path.insert(0, _SRC_DIR)
 
 from models.event import EventPopup
 from scrapers.base import BaseScraper
@@ -168,7 +156,3 @@ class FolkdanceScraper(BaseScraper):
 
         self.logger.info("Fetched %d events from %s.", len(results), self.source_name)
         return results
-
-
-if __name__ == "__main__":
-    raise SystemExit(FolkdanceScraper.run_cli())

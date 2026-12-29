@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_COORDS_FILE = Path(__file__).resolve().parent.parent / "data" / "city_coords.json"
 OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 
 # Common country names & aliases -> ISO-3166-1 alpha-2 codes accepted by Open-Meteo
 _COUNTRY_NAME_TO_CODE: Dict[str, str] = {
@@ -197,4 +198,56 @@ class CityGeocoder:
             logger.warning("Dynamic geocoding failed for '%s': %s", key, exc)
 
         self._failed_keys.add(key)
+        return None
+
+
+def reverse_geocode_coordinates(
+    lat: float,
+    lng: float,
+    session: Optional[requests.Session] = None,
+    timeout: float = 4.0,
+) -> Optional[str]:
+    """Resolve (lat, lng) to a short 'City, Country' label via OpenStreetMap Nominatim."""
+    client = session or requests.Session()
+    try:
+        response = client.get(
+            NOMINATIM_REVERSE_URL,
+            params={
+                "format": "jsonv2",
+                "lat": f"{lat:.5f}",
+                "lon": f"{lng:.5f}",
+                "zoom": 10,
+            },
+            headers={"User-Agent": "BalfolkEventsCrawler/1.0"},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        address = payload.get("address") if isinstance(payload, dict) else None
+        if not isinstance(address, dict):
+            return None
+
+        locality = next(
+            (
+                str(address[field]).strip()
+                for field in (
+                    "city",
+                    "town",
+                    "village",
+                    "municipality",
+                    "hamlet",
+                    "suburb",
+                    "county",
+                    "state",
+                )
+                if address.get(field) and str(address[field]).strip()
+            ),
+            "",
+        )
+        country = str(address.get("country") or "").strip()
+        if locality and country and locality.lower() != country.lower():
+            return f"{locality}, {country}"
+        return locality or country or None
+    except Exception as exc:
+        logger.debug("Reverse geocoding failed for (%.4f, %.4f): %s", lat, lng, exc)
         return None

@@ -55,10 +55,13 @@
   var bindBtnText = document.getElementById('bind-btn-text');
   var clearFilterBtn = document.getElementById('clear-filter-btn');
 
-  // Initialize Leaflet Map
+  // Initialize Leaflet Map centered on Italy
+  var ITALY_CENTER = [42.5, 12.5];
+  var ITALY_BOUNDS = L.latLngBounds([36.6, 6.6], [47.1, 18.6]);
+
   var map = L.map('map-container', {
-    center: [45.5, 8.5],
-    zoom: 5,
+    center: ITALY_CENTER,
+    zoom: 6,
     zoomControl: false,
   });
 
@@ -449,10 +452,18 @@
     map.invalidateSize();
   });
 
-  // Initial render
+  // Initial render (zoom on Italy; user can click 🎯 to fit all visible markers)
   updateSourceCounts();
-  syncUi(true);
+  syncUi(false);
+  map.fitBounds(ITALY_BOUNDS, {
+    paddingTopLeft: [20, 90],
+    paddingBottomRight: [20, 20],
+  });
   setTimeout(function () {
     map.invalidateSize();
+    map.fitBounds(ITALY_BOUNDS, {
+      paddingTopLeft: [20, 90],
+      paddingBottomRight: [20, 20],
+    });
   }, 250);
 })();

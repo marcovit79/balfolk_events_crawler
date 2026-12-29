@@ -1,6 +1,6 @@
 # Balfolk Events Crawler
 
-A lightweight Python batch crawler and static map generator for **Balfolk** dance and music events. It concurrently fetches upcoming events from multiple sources, normalizes them into JSON snapshots, and builds a self-contained interactive Leaflet map (`index.html`) that can be opened locally via `file://` or served statically.
+A lightweight Python batch crawler and static map generator for **Balfolk** dance and music events. It concurrently fetches upcoming events from multiple sources, merges them into a timestamped JSON snapshot (`balfolk_events_YYYYMMDD_HHMMSS.json`), builds a self-contained interactive Leaflet map (`index_YYYYMMDD_HHMMSS.html`) that can be opened locally via `file://` or served statically, and diffs newly added events against the previous extraction for Telegram notifications. Dated outputs older than 7 days are automatically pruned.
 
 ## Event Sources
 
@@ -26,18 +26,19 @@ A lightweight Python batch crawler and static map generator for **Balfolk** danc
     ├── models/
     │   └── event.py         # Normalized EventPopup schema
     ├── scrapers/
-    │   ├── base.py          # Abstract BaseScraper + shared standalone CLI
+    │   ├── base.py          # Abstract BaseScraper interface
     │   ├── agendatrad.py
     │   ├── umap.py
     │   ├── folkdance.py
     │   └── portugal_ical.py
     ├── utils/
-    │   ├── TelegramBoot.py  # Telegram Bot API client for sending index.html
+    │   ├── TelegramBoot.py  # Telegram Bot API client for messages & index HTML
     │   ├── date_utils.py    # French/Italian date & range parsing
+    │   ├── event_diff.py    # Snapshot diffing and new-event list formatting
     │   ├── geocoder.py      # Static city_coords.json cache + Open-Meteo fallback
     │   ├── ical_utils.py    # Zero-dependency RFC 5545 .ics + RRULE parser
     │   ├── http_client.py   # Shared requests.Session factory
-    │   └── io_utils.py      # JSON load/save helpers
+    │   └── io_utils.py      # JSON load/save, timestamped naming & retention helpers
     ├── data/
     │   └── city_coords.json # Bundled city coordinates cache
     └── generator/
@@ -47,7 +48,7 @@ A lightweight Python batch crawler and static map generator for **Balfolk** danc
 
 ## Quick Start with Docker / Podman Compose
 
-The container runs [`src/scheduler.py`](src/scheduler.py) using **APScheduler**, executing [`src/batch_build.py`](src/batch_build.py) on a cron schedule, writing results to `/app/output`, and sending the generated `index.html` via Telegram when credentials are configured in `.env`.
+The container runs [`src/scheduler.py`](src/scheduler.py) using **APScheduler**, executing [`src/batch_build.py`](src/batch_build.py) on a cron schedule, writing timestamped results to `/app/output` (retaining the last 7 days by default), comparing against the previous extraction, and notifying via Telegram when credentials are configured in `.env`.
 
 ### 1. Configure `.env`
 
@@ -91,9 +92,14 @@ Outputs are written to `./output` (ignored by `.gitignore`).
 | `TELEGRAM_DESTINATION_ID` | *(optional)* | Target Telegram user or group chat ID |
 | `CRON_EXPRESSION` | `0 8 * * *` | Standard 5-field cron expression (default: every day at 08:00) |
 | `RUN_ON_STARTUP` | `true` | Run `batch_build.py` immediately when the container starts (`true`/`false`) |
+| `RETENTION_DAYS` | `7` | Number of days of dated output files to retain (`0` disables automatic deletion) |
 | `TZ` | `UTC` | Timezone for cron evaluation (e.g. `Europe/Rome`) |
 
-> When all three `TELEGRAM_*` variables are set, `batch_build.py` automatically sends the generated `index.html` via [`TelegramBoot`](src/utils/TelegramBoot.py) unless `--skip-telegram` is passed. If none of them are set, Telegram delivery is skipped.
+> When all three `TELEGRAM_*` variables are set (unless `--skip-telegram` is passed), `batch_build.py` compares the new extraction with the previous snapshot after creating `index_YYYYMMDD_HHMMSS.html`:
+> - If **no new events** are found, it sends `"No new balfolk events respect <prev execution timestamp>"`.
+> - If **new events** are found, it sends the date-ordered list of new events and uploads `index_YYYYMMDD_HHMMSS.html`.
+> - If **no previous snapshot** exists yet, it uploads `index_YYYYMMDD_HHMMSS.html`.
+> If none of the `TELEGRAM_*` variables are set, Telegram delivery is skipped.
 
 ### Manual Docker Commands
 
@@ -133,7 +139,7 @@ pip install -r requirements.txt
 ### Run the Batch Builder
 
 ```bash
-# Scrape all sources and build output/index.html
+# Scrape all sources and build output/index_YYYYMMDD_HHMMSS.html
 python3 src/batch_build.py
 
 # Write outputs to a custom folder
@@ -142,7 +148,7 @@ python3 src/batch_build.py --output-folder /path/to/output
 # Scrape only specific sources
 python3 src/batch_build.py --sources agendatrad folkdance
 
-# Rebuild index.html from existing JSON snapshots without scraping
+# Rebuild index_YYYYMMDD_HHMMSS.html from existing JSON snapshots without scraping
 python3 src/batch_build.py --from-json
 
 # Scrape JSON only (skip HTML generation)
@@ -150,17 +156,9 @@ python3 src/batch_build.py --skip-html
 
 # Generate HTML without sending via Telegram
 python3 src/batch_build.py --skip-telegram
-```
 
-### Run Individual Scrapers
-
-Every scraper can be executed standalone:
-
-```bash
-python3 src/scrapers/agendatrad.py --output-folder output/json
-python3 src/scrapers/umap.py --output-folder output/json
-python3 src/scrapers/folkdance.py -o output/json/folkdance.json
-python3 src/scrapers/portugal_ical.py -o output/json/portugal.json
+# Override output retention window (default: 7 days; 0 disables cleanup)
+python3 src/batch_build.py --retention-days 14
 ```
 
 ### Run the Scheduler Locally
@@ -171,17 +169,13 @@ CRON_EXPRESSION="0 8 * * *" python3 src/scheduler.py --output-folder output
 
 ## Generated Output
 
-Running the batch builder produces:
+Running the batch builder produces timestamped files with a `_YYYYMMDD_HHMMSS` suffix (keeping extensions unaltered) and automatically removes dated outputs older than the last 7 days (`--retention-days` / `RETENTION_DAYS`):
 
 ```text
 output/
-├── index.html               # Standalone interactive Leaflet map
+├── index_YYYYMMDD_HHMMSS.html               # Standalone interactive Leaflet map
 └── json/
-    ├── agendatrad.json
-    ├── umap.json
-    ├── folkdance.json
-    ├── portugal.json
-    └── balfolk_events.json  # Merged events from all requested sources
+    └── balfolk_events_YYYYMMDD_HHMMSS.json  # Merged events from all requested sources
 ```
 
 Each entry in the JSON files follows the `EventPopup` schema:

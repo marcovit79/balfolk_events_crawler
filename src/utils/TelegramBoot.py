@@ -78,11 +78,15 @@ class TelegramBoot:
     self,
     message: str,
     destination_id: str | None = None,
+    parse_mode: str | None = None,
+    disable_web_page_preview: bool = False,
   ) -> dict[str, Any]:
     """
-    Sends a plain text `message` to Telegram using the Bot API `sendMessage` endpoint.
+    Sends a text `message` to Telegram using the Bot API `sendMessage` endpoint.
     Uses `destination_id` if provided, otherwise falls back to
     `TELEGRAM_DESTINATION_ID`.
+    Supports optional `parse_mode` (e.g. "HTML", "MarkdownV2") and
+    `disable_web_page_preview`.
     """
     target_chat_id = self._resolve_chat_id(destination_id)
 
@@ -98,9 +102,15 @@ class TelegramBoot:
       f"Sending Telegram text message ({len(message)} chars) via bot '{self.bot_name}' to chat '{target_chat_id}' ..."
     )
 
+    payload: dict[str, Any] = {"chat_id": target_chat_id, "text": message}
+    if parse_mode:
+      payload["parse_mode"] = str(parse_mode)
+    if disable_web_page_preview:
+      payload["link_preview_options"] = {"is_disabled": True}
+
     response = requests.post(
       url,
-      json={"chat_id": target_chat_id, "text": message},
+      json=payload,
       timeout=self.timeout_sec,
     )
     return self._parse_response(response, "sendMessage")
@@ -110,6 +120,7 @@ class TelegramBoot:
     file_path: str,
     caption: str | None = None,
     destination_id: str | None = None,
+    parse_mode: str | None = None,
   ) -> dict[str, Any]:
     """
     Uploads `file_path` to Telegram using the Bot API `sendDocument` endpoint.
@@ -133,6 +144,8 @@ class TelegramBoot:
     data: dict[str, str] = {"chat_id": target_chat_id}
     if caption:
       data["caption"] = str(caption)
+      if parse_mode:
+        data["parse_mode"] = str(parse_mode)
 
     self._log_info(
       f"Sending '{filename}' ({file_size / (1024 * 1024):.2f} MB) via Telegram bot '{self.bot_name}' to chat '{target_chat_id}' ..."
